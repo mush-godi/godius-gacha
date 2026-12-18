@@ -65,6 +65,7 @@
       text-align: center;
     }
     .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--success); }
+    .stat-sub { font-size: 0.9rem; color: #ffb347; margin-top: 2px; }
     .stat-label { font-size: 0.85rem; color: var(--muted); }
     .result-box {
       background: var(--card);
@@ -119,6 +120,7 @@
     <div>
       <div class="stat-value" id="totalCost">0</div>
       <div class="stat-label">消費ガディコイン</div>
+      <div class="stat-sub" id="totalYen">0円</div>
     </div>
   </div>
 
@@ -127,12 +129,13 @@
   </div>
 
   <div class="history">
-    <h3>直近の履歴</h3>
+    <h3>直近の履歴（50件まで）</h3>
     <div id="historyList"></div>
   </div>
 
   <p class="note">
     ※ 公式発表の確率表に基づくシミュレータです。<br>
+    日本円換算は 1100ガディコイン = 11,963円 で計算しています。<br>
     実際のゲーム結果を保証するものではありません。
   </p>
 
@@ -239,10 +242,13 @@
     ];
 
     const guaranteedItems = [
-      "赤龍の尻尾の鱗 ×1",
-      "赤龍の角 ×1",
-      "個人倉庫(100) ×1"
+      { name: "赤龍の尻尾の鱗", count: 1 },
+      { name: "赤龍の角", count: 1 },
+      { name: "個人倉庫(100)", count: 1 }
     ];
+
+    // 換算レート（1100ガディコイン = 11963円）
+    const YEN_PER_COIN = 11963 / 1100;
 
     // 状態
     let totalOpens = 0;
@@ -273,20 +279,24 @@
       // 履歴は最新50件まで
       if (history.length > 50) history = history.slice(0, 50);
 
-      renderResult(results);
+      renderResult(results, count);
       updateStats();
       renderHistory();
     }
 
-    function renderResult(results) {
+    function renderResult(results, count) {
       const box = document.getElementById("resultBox");
-      let html = `<div style="margin-bottom:12px;"><strong>確定報酬</strong><br>`;
+      let html = `<div style="margin-bottom:12px;"><strong>確定報酬（${count}セット）</strong><br>`;
+      
+      // 引いた回数分の確定報酬を表示
       guaranteedItems.forEach(g => {
-        html += `<div class="result-item guaranteed">・${g}</div>`;
+        const totalCount = g.count * count;
+        html += `<div class="result-item guaranteed">・${g.name} ×${totalCount}</div>`;
       });
+      
       html += `</div><div><strong>確率報酬（${results.length}個）</strong><br>`;
 
-      // 集計
+      // 確率報酬の集計
       const countMap = {};
       results.forEach(r => countMap[r] = (countMap[r] || 0) + 1);
 
@@ -301,8 +311,12 @@
     }
 
     function updateStats() {
+      const coins = totalOpens * 599;
+      const yen = Math.round(coins * YEN_PER_COIN);
+
       document.getElementById("totalOpens").textContent = totalOpens;
-      document.getElementById("totalCost").textContent = (totalOpens * 599).toLocaleString();
+      document.getElementById("totalCost").textContent = coins.toLocaleString();
+      document.getElementById("totalYen").textContent = yen.toLocaleString() + "円";
     }
 
     function renderHistory() {
