@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Godius 年末年始パッケージ シミュレータ</title>
+  <style>
+    :root {
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --accent: #e94560;
+      --text: #eee;
+      --muted: #aaa;
+      --success: #4ecca3;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Hiragino Sans", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 8px;
+      font-size: 1.6rem;
+      color: #fff;
+    }
+    .sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 12px 22px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.9; transform: translateY(-1px); }
+    button.secondary { background: #0f3460; }
+    .stats {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      text-align: center;
+    }
+    .stat-value { font-size: 1.4rem; font-weight: bold; color: var(--success); }
+    .stat-label { font-size: 0.85rem; color: var(--muted); }
+    .result-box {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      min-height: 120px;
+    }
+    .result-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #2a2a4a;
+    }
+    .result-item:last-child { border-bottom: none; }
+    .guaranteed { color: #7fdbff; }
+    .history {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .history h3 { margin-bottom: 10px; font-size: 1.1rem; }
+    .history-item {
+      font-size: 0.9rem;
+      padding: 4px 0;
+      color: var(--muted);
+    }
+    .note {
+      margin-top: 24px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Godius 年末年始パッケージ<br>シミュレータ</h1>
+  <p class="sub">599 ガディコイン / 確率型1種 + 確定3種</p>
+
+  <div class="controls">
+    <button onclick="openPackage(1)">1回開封</button>
+    <button onclick="openPackage(10)">10回開封</button>
+    <button onclick="openPackage(100)">100回開封</button>
+    <button class="secondary" onclick="resetAll()">リセット</button>
+  </div>
+
+  <div class="stats">
+    <div>
+      <div class="stat-value" id="totalOpens">0</div>
+      <div class="stat-label">開封回数</div>
+    </div>
+    <div>
+      <div class="stat-value" id="totalCost">0</div>
+      <div class="stat-label">消費ガディコイン</div>
+    </div>
+  </div>
+
+  <div class="result-box" id="resultBox">
+    <p style="color:var(--muted); text-align:center;">ボタンを押してパッケージを開封してください</p>
+  </div>
+
+  <div class="history">
+    <h3>直近の履歴</h3>
+    <div id="historyList"></div>
+  </div>
+
+  <p class="note">
+    ※ 公式発表の確率表に基づくシミュレータです。<br>
+    実際のゲーム結果を保証するものではありません。
+  </p>
+
+  <script>
+    // ========== 確率テーブル（公式発表準拠） ==========
+    const probabilityItems = [
+      // 3.429%
+      { name: "タイタンソード", rate: 3.429 },
+      { name: "サラマンダーパイク", rate: 3.429 },
+      { name: "ゴーレムフィスト", rate: 3.429 },
+      { name: "バーサーカーアックス", rate: 3.429 },
+      { name: "ナーガブレード", rate: 3.429 },
+      { name: "オークハンマー", rate: 3.429 },
+      { name: "クライズスタッフ", rate: 3.429 },
+
+      // 0.534%
+      { name: "テラブレード", rate: 0.534 },
+      { name: "ティナブレード", rate: 0.534 },
+      { name: "ギガメイス", rate: 0.534 },
+      { name: "スパイクフレイル", rate: 0.534 },
+      { name: "バーブスピア", rate: 0.534 },
+      { name: "ガイモススピア", rate: 0.534 },
+      { name: "サージソード", rate: 0.534 },
+      { name: "サメディソード", rate: 0.534 },
+      { name: "アビゴランス", rate: 0.534 },
+      { name: "ソーンズフィスト", rate: 0.534 },
+      { name: "ウォーアックス", rate: 0.534 },
+      { name: "ディラアックス", rate: 0.534 },
+      { name: "ソウル(火)スタッフ", rate: 0.534 },
+      { name: "ソウル(氷)スタッフ", rate: 0.534 },
+      { name: "リュート", rate: 0.534 },
+
+      // 0.300%
+      { name: "ビスター", rate: 0.300 },
+      { name: "バトルハンマー", rate: 0.300 },
+      { name: "イクスソード", rate: 0.300 },
+      { name: "クリスタルスタッフ", rate: 0.300 },
+      { name: "ジニックス", rate: 0.300 },
+      { name: "スクリューパタ", rate: 0.300 },
+      { name: "エクスハルバード", rate: 0.300 },
+      { name: "インビンシブルアックス", rate: 0.300 },
+      { name: "ブルータルフレイル", rate: 0.300 },
+      { name: "バッソ", rate: 0.300 },
+
+      // 0.100%
+      { name: "古代ビスター", rate: 0.100 },
+      { name: "古代バトルハンマー", rate: 0.100 },
+      { name: "古代イクスソード", rate: 0.100 },
+      { name: "古代クリスタルスタッフ", rate: 0.100 },
+      { name: "古代ジニックス", rate: 0.100 },
+      { name: "古代スクリューパタ", rate: 0.100 },
+      { name: "古代エクスハルバード", rate: 0.100 },
+      { name: "古代インビンシブルアックス", rate: 0.100 },
+      { name: "古代ブルータルフレイル", rate: 0.100 },
+      { name: "フォルテ", rate: 0.100 },
+
+      // 風強化
+      { name: "風強化+1", rate: 5.000 },
+      { name: "風強化+2", rate: 3.000 },
+      { name: "風強化+3", rate: 1.000 },
+
+      // その他
+      { name: "ドラゴンテイル", rate: 5.000 },
+
+      // 3.000% アクセ
+      { name: "火保護の指輪", rate: 3.000 },
+      { name: "氷保護の指輪", rate: 3.000 },
+      { name: "幸運の指輪", rate: 3.000 },
+      { name: "器用さの指輪", rate: 3.000 },
+      { name: "火保護のネックレス", rate: 3.000 },
+      { name: "氷保護のネックレス", rate: 3.000 },
+      { name: "幸運のネックレス", rate: 3.000 },
+      { name: "器用さのネックレス", rate: 3.000 },
+
+      // 0.500%
+      { name: "激情の指輪", rate: 0.500 },
+      { name: "破砕の指輪", rate: 0.500 },
+      { name: "堅固の指輪", rate: 0.500 },
+      { name: "護衛の指輪", rate: 0.500 },
+      { name: "ウェリン火の指輪", rate: 0.500 },
+      { name: "ウェリン氷の指輪", rate: 0.500 },
+      { name: "カイル火の指輪", rate: 0.500 },
+      { name: "カイル氷の指輪", rate: 0.500 },
+      { name: "破砕のネックレス", rate: 0.500 },
+      { name: "堅固のネックレス", rate: 0.500 },
+      { name: "激情のネックレス", rate: 0.500 },
+      { name: "護衛のネックレス", rate: 0.500 },
+      { name: "ウェリン火のネックレス", rate: 0.500 },
+      { name: "ウェリン氷のネックレス", rate: 0.500 },
+      { name: "カイル火のネックレス", rate: 0.500 },
+      { name: "カイル氷のネックレス", rate: 0.500 },
+
+      // 0.300% 上位アクセ
+      { name: "魔法保護の指輪", rate: 0.300 },
+      { name: "魔法保護のネックレス", rate: 0.300 },
+      { name: "エブリンの指輪", rate: 0.300 },
+      { name: "エチリンの指輪", rate: 0.300 },
+      { name: "エブリンのネックレス", rate: 0.300 },
+      { name: "エチリンのネックレス", rate: 0.300 },
+
+      // 高確率
+      { name: "サファイア", rate: 6.187 },
+      { name: "体操服コスチューム交換箱", rate: 10.000 }
+    ];
+
+    const guaranteedItems = [
+      "赤龍の尻尾の鱗 ×1",
+      "赤龍の角 ×1",
+      "個人倉庫(100) ×1"
+    ];
+
+    // 状態
+    let totalOpens = 0;
+    let history = [];
+
+    // 抽選
+    function drawItem() {
+      const totalRate = probabilityItems.reduce((sum, i) => sum + i.rate, 0);
+      let r = Math.random() * totalRate;
+      for (const item of probabilityItems) {
+        r -= item.rate;
+        if (r <= 0) return item.name;
+      }
+      return probabilityItems[probabilityItems.length - 1].name;
+    }
+
+    function openPackage(count) {
+      const results = [];
+      for (let i = 0; i < count; i++) {
+        const item = drawItem();
+        results.push(item);
+        totalOpens++;
+        history.unshift({
+          no: totalOpens,
+          item: item
+        });
+      }
+      // 履歴は最新50件まで
+      if (history.length > 50) history = history.slice(0, 50);
+
+      renderResult(results);
+      updateStats();
+      renderHistory();
+    }
+
+    function renderResult(results) {
+      const box = document.getElementById("resultBox");
+      let html = `<div style="margin-bottom:12px;"><strong>確定報酬</strong><br>`;
+      guaranteedItems.forEach(g => {
+        html += `<div class="result-item guaranteed">・${g}</div>`;
+      });
+      html += `</div><div><strong>確率報酬（${results.length}個）</strong><br>`;
+
+      // 集計
+      const countMap = {};
+      results.forEach(r => countMap[r] = (countMap[r] || 0) + 1);
+
+      Object.entries(countMap)
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([name, cnt]) => {
+          html += `<div class="result-item">・${name} ×${cnt}</div>`;
+        });
+
+      html += `</div>`;
+      box.innerHTML = html;
+    }
+
+    function updateStats() {
+      document.getElementById("totalOpens").textContent = totalOpens;
+      document.getElementById("totalCost").textContent = (totalOpens * 599).toLocaleString();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      if (history.length === 0) {
+        list.innerHTML = `<div class="history-item">まだ履歴がありません</div>`;
+        return;
+      }
+      list.innerHTML = history.map(h => 
+        `<div class="history-item">#${h.no}　${h.item}</div>`
+      ).join("");
+    }
+
+    function resetAll() {
+      if (!confirm("すべての記録をリセットしますか？")) return;
+      totalOpens = 0;
+      history = [];
+      document.getElementById("resultBox").innerHTML = 
+        `<p style="color:var(--muted); text-align:center;">ボタンを押してパッケージを開封してください</p>`;
+      updateStats();
+      renderHistory();
+    }
+
+    // 初期表示
+    updateStats();
+    renderHistory();
+  </script>
+</body>
+</html>
